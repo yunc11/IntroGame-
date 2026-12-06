@@ -3,6 +3,7 @@ using UnityEngine;
 
 public class EnemyChase : MonoBehaviour
 {
+    [Header("Enemy Statistics")]
     public float detectionRange = 6f;
     public float moveSpeed = 2f;
     public float stoppingDistance = 1.5f;
@@ -14,7 +15,15 @@ public class EnemyChase : MonoBehaviour
 
     private Transform player;
     private PlayerHealth playerHealth;
+    private PlayerInventory playerInventory;
+
     private float nextAttackTime;
+
+    // Each enemy calculates its own effective detection range.
+    public float CurrentDetectionRange =>
+        detectionRange * (playerInventory != null
+            ? playerInventory.DetectionMultiplier
+            : 1f);
 
     private void Start()
     {
@@ -25,6 +34,7 @@ public class EnemyChase : MonoBehaviour
         {
             player = playerObject.transform;
             playerHealth = playerObject.GetComponent<PlayerHealth>();
+            playerInventory = playerObject.GetComponent<PlayerInventory>();
         }
     }
 
@@ -33,8 +43,7 @@ public class EnemyChase : MonoBehaviour
         if (player == null)
             return;
 
-        // The green Safe Zone ends at X = -10.
-        // Enemies must not enter or attack inside it.
+        // Enemies cannot chase or attack players in the Safe Zone.
         if (player.position.x < safeZoneBoundaryX)
             return;
 
@@ -47,7 +56,8 @@ public class EnemyChase : MonoBehaviour
         float distanceToPlayer =
             Vector3.Distance(transform.position, player.position);
 
-        if (distanceToPlayer <= detectionRange &&
+        // Use the enemy's effective detection range.
+        if (distanceToPlayer <= CurrentDetectionRange &&
             distanceToPlayer > stoppingDistance)
         {
             transform.position = Vector3.MoveTowards(
@@ -63,10 +73,12 @@ public class EnemyChase : MonoBehaviour
 
         // Prevent enemies crossing into the Safe Zone.
         Vector3 position = transform.position;
+
         position.x = Mathf.Max(
             position.x,
             safeZoneBoundaryX + 0.5f
         );
+
         transform.position = position;
     }
 
@@ -80,15 +92,18 @@ public class EnemyChase : MonoBehaviour
             return;
 
         playerHealth.TakeDamage(attackDamage);
+
         nextAttackTime = Time.time + attackCooldown;
     }
 
     private void OnDrawGizmosSelected()
     {
+        // Visualise the effective detection radius in the Scene view.
         Gizmos.color = Color.yellow;
+
         Gizmos.DrawWireSphere(
             transform.position,
-            detectionRange
+            CurrentDetectionRange
         );
     }
 }

@@ -512,7 +512,6 @@ GameObject:
   - component: {fileID: 371767671}
   - component: {fileID: 371767670}
   - component: {fileID: 371767675}
-  - component: {fileID: 371767676}
   - component: {fileID: 371767677}
   - component: {fileID: 371767678}
   m_Layer: 0
@@ -644,20 +643,6 @@ MonoBehaviour:
   orbitSpeed: 90
   orbSize: 0.35
   extraRangePerCore: 0.2
---- !u!114 &371767676
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 371767669}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6a2b8cfc6ce2c1f42b8e0328bc8bdbda, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  inventory: {fileID: 371767675}
-  rescanInterval: 1
 --- !u!114 &371767677
 MonoBehaviour:
   m_ObjectHideFlags: 0
