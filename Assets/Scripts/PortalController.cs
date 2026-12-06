@@ -72,7 +72,7 @@ public class PortalController : MonoBehaviour
         if (!isNearPortal || gameWon)
             return;
 
-        if (Input.GetKeyDown(KeyCode.E))
+        if (GameInput.Controls != null && GameInput.Controls.Gameplay.Interact.WasPressedThisFrame())
         {
             if (!portalRepaired)
                 DepositCores();
