@@ -1,6 +1,5 @@
 
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class FirstPersonLook : MonoBehaviour
 {
@@ -17,10 +16,11 @@ public class FirstPersonLook : MonoBehaviour
 
     void Update()
     {
-        if (Mouse.current == null || playerBody == null)
+        if (GameInput.Controls == null || playerBody == null)
             return;
 
-        Vector2 mouseDelta = Mouse.current.delta.ReadValue();
+        Vector2 mouseDelta =
+            GameInput.Controls.Gameplay.Look.ReadValue<Vector2>();
 
         float mouseX = mouseDelta.x * mouseSensitivity;
         float mouseY = mouseDelta.y * mouseSensitivity;

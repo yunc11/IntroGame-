@@ -1,6 +1,5 @@
 
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
@@ -8,22 +7,10 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current == null)
+        if (GameInput.Controls == null)
             return;
 
-        Vector2 input = Vector2.zero;
-
-        if (Keyboard.current.wKey.isPressed)
-            input.y += 1f;
-
-        if (Keyboard.current.sKey.isPressed)
-            input.y -= 1f;
-
-        if (Keyboard.current.aKey.isPressed)
-            input.x -= 1f;
-
-        if (Keyboard.current.dKey.isPressed)
-            input.x += 1f;
+        Vector2 input = GameInput.Controls.Gameplay.Move.ReadValue<Vector2>();
 
         // Move relative to the direction the player is facing.
         Vector3 direction =

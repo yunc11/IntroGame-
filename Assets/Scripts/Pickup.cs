@@ -1,7 +1,8 @@
+
 using UnityEngine;
 
-public enum PickupType { EnergyCore, Scrap }
-
+[RequireComponent(typeof(SphereCollider))]
+[RequireComponent(typeof(Rigidbody))]
 public class Pickup : MonoBehaviour
 {
     [SerializeField] private PickupType type = PickupType.EnergyCore;
@@ -9,45 +10,71 @@ public class Pickup : MonoBehaviour
     [SerializeField] private float pickupRadius = 1.2f;
     [SerializeField] private float spinSpeed = 90f;
 
-    private PlayerInventory inventory;
+    private bool collected;
 
-    private void Start()
+    private void Awake()
     {
-        inventory = FindFirstObjectByType<PlayerInventory>();
-        if (inventory == null) Debug.LogWarning("Pickup: no PlayerInventory in the scene.");
+        // Configure the collider for automatic pickup detection.
+        SphereCollider pickupCollider = GetComponent<SphereCollider>();
+        pickupCollider.enabled = true;
+        pickupCollider.isTrigger = true;
+        pickupCollider.radius = pickupRadius;
 
-        Collider col = GetComponent<Collider>();
-        if (col != null) col.enabled = false;
+        // Enable physics trigger events without gravity or forces.
+        Rigidbody rb = GetComponent<Rigidbody>();
+        rb.isKinematic = true;
+        rb.useGravity = false;
     }
 
     private void Update()
     {
-        transform.Rotate(Vector3.up, spinSpeed * Time.deltaTime, Space.World);
-
-        if (inventory == null || inventory.Player == null) return;
-
-        Vector3 a = transform.position; a.y = 0f;
-        Vector3 b = inventory.Player.position; b.y = 0f;
-
-        if (Vector3.Distance(a, b) <= pickupRadius) TryCollect();
+        // Retain the original visual rotation.
+        transform.Rotate(
+            Vector3.up,
+            spinSpeed * Time.deltaTime,
+            Space.World
+        );
     }
 
-    private void TryCollect()
+    private void OnTriggerEnter(Collider other)
     {
+        TryCollect(other);
+    }
+
+    private void OnTriggerStay(Collider other)
+    {
+        // Retry collection if the player's inventory becomes available.
+        TryCollect(other);
+    }
+
+    private void TryCollect(Collider other)
+    {
+        // Prevent the same pickup from being collected twice.
+        if (collected) return;
+
+        PlayerInventory inventory =
+            other.GetComponentInParent<PlayerInventory>();
+
+        if (inventory == null) return;
+
+        if (!inventory.CompareTag("Player")) return;
+
         if (type == PickupType.EnergyCore)
         {
-            if (inventory.TryAddCore()) Destroy(gameObject);   // core stays on the ground if already carrying 3
+            if (!inventory.TryAddCore()) return;
         }
         else
         {
             inventory.AddScrap(scrapAmount);
-            Destroy(gameObject);
         }
-    }
 
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.cyan;
-        Gizmos.DrawWireSphere(transform.position, pickupRadius);
+        collected = true;
+        Destroy(gameObject);
     }
+}
+
+public enum PickupType
+{
+    EnergyCore,
+    Scrap
 }

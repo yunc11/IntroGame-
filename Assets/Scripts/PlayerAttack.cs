@@ -8,13 +8,19 @@ public class PlayerAttack : MonoBehaviour
 
     private float nextAttackTime;
 
+
     void Update()
     {
-        if (Input.GetMouseButtonDown(0) && Time.time >= nextAttackTime)
+        if (GameInput.Controls == null)
+            return;
+
+        if (GameInput.Controls.Gameplay.Attack.WasPressedThisFrame()
+            && Time.time >= nextAttackTime)
         {
             Attack();
         }
     }
+
 
     void Attack()
     {
