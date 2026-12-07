@@ -36,3 +36,11 @@ https://yunc11.github.io/IntroGame-/build/index.html
 
 ## Coursework
 ECS657U Multi-platform Game Development - Coursework 1: Prototype
+
+## Remapping
+How remapping works:
+- Press F6 to change the interaction key.
+- Press your preferred key (e.g. R instead of E).
+- Press F7 to reset it to E.
+- Press Esc to cancel remapping.
+
