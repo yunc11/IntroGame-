@@ -10,6 +10,9 @@ public class ThirdPersonCamera : MonoBehaviour
     [SerializeField] private float distance = 4f;
     [SerializeField] private float height = 1.7f;
     [SerializeField] private float sensitivity = 0.12f;
+    [Header("Starting Camera Angle")]
+    [SerializeField] private float startingYaw = 0f;
+    [SerializeField] private float startingPitch = 10f;
 
     [Header("Vertical Limits")]
     [SerializeField] private float minPitch = -35f;
@@ -29,8 +32,8 @@ public class ThirdPersonCamera : MonoBehaviour
                 target = player.transform;
         }
 
-        yaw = transform.eulerAngles.y;
-        pitch = Mathf.DeltaAngle(0f, transform.eulerAngles.x);
+        yaw = startingYaw;
+        pitch = Mathf.Clamp(startingPitch, minPitch, maxPitch);
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;

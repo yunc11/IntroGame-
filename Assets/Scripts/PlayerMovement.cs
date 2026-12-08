@@ -16,6 +16,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float regenDelay = 1f;
 
     private Transform cameraTransform;
+    private PlayerAnimationController animationController;
     private float currentStamina;
     private float lastStaminaUseTime;
 
@@ -28,6 +29,7 @@ public class PlayerMovement : MonoBehaviour
             cameraTransform = Camera.main.transform;
 
         currentStamina = maxStamina;
+        animationController = GetComponent<PlayerAnimationController>();
     }
 
     private void Update()
@@ -98,6 +100,13 @@ public class PlayerMovement : MonoBehaviour
                 transform.rotation,
                 targetRotation,
                 rotationSpeed * Time.deltaTime
+            );
+        }
+        if (animationController != null)
+        {
+            animationController.UpdateMovementAnimation(
+                isMoving,
+                isSprinting
             );
         }
     }
