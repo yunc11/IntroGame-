@@ -1,27 +1,104 @@
 
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
-    public float moveSpeed = 5f;
+    [Header("Movement")]
+    [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float sprintSpeed = 8f;
+    [SerializeField] private float rotationSpeed = 12f;
 
-    void Update()
+    [Header("Stamina")]
+    [SerializeField] private float maxStamina = 100f;
+    [SerializeField] private float sprintStaminaCost = 20f;
+    [SerializeField] private float staminaRegenRate = 15f;
+    [SerializeField] private float regenDelay = 1f;
+
+    private Transform cameraTransform;
+    private float currentStamina;
+    private float lastStaminaUseTime;
+
+    public float CurrentStamina => currentStamina;
+    public float MaxStamina => maxStamina;
+
+    private void Start()
     {
-        if (GameInput.Controls == null)
+        if (Camera.main != null)
+            cameraTransform = Camera.main.transform;
+
+        currentStamina = maxStamina;
+    }
+
+    private void Update()
+    {
+        if (GameInput.Controls == null ||
+            cameraTransform == null)
             return;
 
-        Vector2 input = GameInput.Controls.Gameplay.Move.ReadValue<Vector2>();
+        Vector2 input =
+            GameInput.Controls.Gameplay.Move.ReadValue<Vector2>();
 
-        // Move relative to the direction the player is facing.
+        Vector3 forward = cameraTransform.forward;
+        Vector3 right = cameraTransform.right;
+
+        forward.y = 0f;
+        right.y = 0f;
+
+        forward.Normalize();
+        right.Normalize();
+
         Vector3 direction =
-            transform.right * input.x +
-            transform.forward * input.y;
+            forward * input.y + right * input.x;
 
-        // Prevent diagonal movement from being faster.
-        direction.y = 0f;
-        direction.Normalize();
+        direction = Vector3.ClampMagnitude(direction, 1f);
 
-        transform.position +=
-            direction * moveSpeed * Time.deltaTime;
+        bool isMoving = direction.sqrMagnitude > 0.001f;
+
+        bool shiftHeld =
+            Keyboard.current != null &&
+            (Keyboard.current.leftShiftKey.isPressed ||
+             Keyboard.current.rightShiftKey.isPressed);
+
+        bool isSprinting =
+            isMoving && shiftHeld && currentStamina > 0f;
+
+        float currentSpeed =
+            isSprinting ? sprintSpeed : moveSpeed;
+
+        if (isSprinting)
+        {
+            currentStamina = Mathf.Max(
+                0f,
+                currentStamina -
+                sprintStaminaCost * Time.deltaTime
+            );
+
+            lastStaminaUseTime = Time.time;
+        }
+        else if (Time.time >=
+                 lastStaminaUseTime + regenDelay)
+        {
+            currentStamina = Mathf.Min(
+                maxStamina,
+                currentStamina +
+                staminaRegenRate * Time.deltaTime
+            );
+        }
+
+        if (isMoving)
+        {
+            transform.position +=
+                direction * currentSpeed * Time.deltaTime;
+
+            Quaternion targetRotation =
+                Quaternion.LookRotation(direction);
+
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
+        }
     }
 }
