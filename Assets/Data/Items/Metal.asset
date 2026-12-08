@@ -16,6 +16,6 @@ MonoBehaviour:
   displayName: Metal
   description: A durable material used for crafting stronger equipment and repairing
     gateways.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: e22f752b1b4c246f0bf30e88a39a816c, type: 3}
   category: 0
   maxStackSize: 20

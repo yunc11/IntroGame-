@@ -15,6 +15,6 @@ MonoBehaviour:
   itemId: wood
   displayName: Wood
   description: Basic material used for crafting.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 3ea0bf0d4da3c4d04b082365f9115702, type: 3}
   category: 0
   maxStackSize: 20

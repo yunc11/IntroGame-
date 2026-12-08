@@ -52,7 +52,7 @@ public class HotbarUI : MonoBehaviour
             RectTransform rect =
                 slot.GetComponent<RectTransform>();
 
-            rect.sizeDelta = new Vector2(70f, 75f);
+            rect.sizeDelta = new Vector2(58f, 60f);
 
             slots.Add(slot);
         }

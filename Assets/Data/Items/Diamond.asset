@@ -16,6 +16,6 @@ MonoBehaviour:
   displayName: Diamond
   description: A rare material used for powerful equipment, ancient gateways and
     the Diamond Gun.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 030ba9fc3d94b4483965a068e57d5e9b, type: 3}
   category: 0
   maxStackSize: 20

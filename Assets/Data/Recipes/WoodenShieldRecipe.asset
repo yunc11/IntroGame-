@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a51aaaf7ee63485281e828ca0e18a53, type: 3}
+  m_Name: WoodenShieldRecipe
+  m_EditorClassIdentifier: 
+  recipeName: Wooden Shield
+  ingredients:
+  - item: {fileID: 11400000, guid: 36b696faf04204e8bb465ba4eb25af1b, type: 2}
+    quantity: 2
+  result: {fileID: 11400000, guid: d49fda799d414456ba79ee7b4a956c1b, type: 2}
+  resultQuantity: 1
