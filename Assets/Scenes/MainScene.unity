@@ -1131,6 +1131,7 @@ GameObject:
   - component: {fileID: 371767681}
   - component: {fileID: 371767682}
   - component: {fileID: 371767683}
+  - component: {fileID: 371767684}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1364,6 +1365,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   animator: {fileID: 292661220}
   transitionSmoothness: 0.12
+--- !u!114 &371767684
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 371767669}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 778825a2786444dfa852ceecaac3ea76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  inventory: {fileID: 371767681}
+  woodenSword: {fileID: 11400000, guid: ef6cbbad63198447a92cbd1c8f49aa70, type: 2}
+  woodenShield: {fileID: 11400000, guid: d49fda799d414456ba79ee7b4a956c1b, type: 2}
+  baseDamage: 10
+  swordDamage: 20
+  baseRange: 2
+  swordRange: 3
+  shieldDamageReduction: 0.25
 --- !u!1001 &469316898
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3632,6 +3653,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   playerInventory: {fileID: 371767681}
+  playerEquipment: {fileID: 0}
   slotPrefab: {fileID: 1083298981931146963, guid: 9a24ab8e1217b41b99318a4698f5e9d8, type: 3}
   normalColor: {r: 0.20392157, g: 0.25490198, b: 0.33333334, a: 1}
   selectedColor: {r: 0.33333334, g: 0.4392157, b: 0.5882353, a: 1}

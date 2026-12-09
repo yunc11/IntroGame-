@@ -8,6 +8,7 @@ public class HotbarUI : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private ItemInventory playerInventory;
+    [SerializeField] private PlayerEquipment playerEquipment;
     [SerializeField] private InventorySlotUI slotPrefab;
 
     [Header("Appearance")]
@@ -39,7 +40,11 @@ public class HotbarUI : MonoBehaviour
             Debug.LogError("HotbarUI: Missing references.");
             return;
         }
-
+        if (playerEquipment == null)
+        {
+            playerEquipment =
+                playerInventory.GetComponent<PlayerEquipment>();
+        }
         int count = Mathf.Min(5, playerInventory.Capacity);
 
         for (int i = 0; i < count; i++)
@@ -84,6 +89,10 @@ public class HotbarUI : MonoBehaviour
             return;
 
         selectedSlot = index;
+
+        if (playerEquipment != null)
+            playerEquipment.SelectSlot(index);
+
         Refresh();
     }
 

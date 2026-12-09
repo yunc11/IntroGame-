@@ -1,15 +1,25 @@
+
 using UnityEngine;
 
 public class PlayerAttack : MonoBehaviour
 {
+    [Header("Base Attack Settings")]
     public int attackDamage = 10;
-    public float attackRange = 10f;
+    public float attackRange = 2f;
     public float attackCooldown = 0.5f;
 
+    [Header("Melee Detection")]
+    [SerializeField] private float hitRadius = 0.75f;
+
     private float nextAttackTime;
+    private PlayerEquipment equipment;
 
+    private void Awake()
+    {
+        equipment = GetComponent<PlayerEquipment>();
+    }
 
-    void Update()
+    private void Update()
     {
         if (GameInput.Controls == null)
             return;
@@ -21,30 +31,45 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-
-    void Attack()
+    private void Attack()
     {
-        Camera mainCamera = Camera.main;
+        nextAttackTime = Time.time + attackCooldown;
 
-        if (mainCamera == null)
-        {
-            return;
-        }
+        int damage = equipment != null
+            ? equipment.AttackDamage
+            : attackDamage;
 
-        Ray ray = mainCamera.ViewportPointToRay(
-            new Vector3(0.5f, 0.5f, 0f)
+        float range = equipment != null
+            ? equipment.AttackRange
+            : attackRange;
+
+        Vector3 origin =
+            transform.position + Vector3.up * 0.5f;
+
+        Vector3 direction = transform.forward;
+
+        RaycastHit[] hits = Physics.SphereCastAll(
+            origin,
+            hitRadius,
+            direction,
+            range
         );
 
-        if (Physics.Raycast(ray, out RaycastHit hit, attackRange))
+        foreach (RaycastHit hit in hits)
         {
-            EnemyHealth enemyHealth = hit.collider.GetComponent<EnemyHealth>();
+            EnemyHealth enemy =
+                hit.collider.GetComponentInParent<EnemyHealth>();
 
-            if (enemyHealth != null &&
-                Vector3.Distance(transform.position, enemyHealth.transform.position) <= attackRange)
-            {
-                enemyHealth.TakeDamage(attackDamage);
-                nextAttackTime = Time.time + attackCooldown;
-            }
+            if (enemy == null)
+                continue;
+
+            enemy.TakeDamage(damage);
+
+            Debug.Log(
+                $"Attack hit: {damage} damage"
+            );
+
+            break;
         }
     }
 }

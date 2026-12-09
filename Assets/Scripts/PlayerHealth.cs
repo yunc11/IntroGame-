@@ -7,34 +7,54 @@ public class PlayerHealth : MonoBehaviour
     public Slider healthBar;
 
     private int currentHealth;
+    private PlayerEquipment equipment;
     [Header("Game Over UI")]
     [SerializeField] private GameObject gameOverPanel;
 
     void Start()
     {
+        equipment = GetComponent<PlayerEquipment>();
         currentHealth = maxHealth;
-
         healthBar.maxValue = maxHealth;
         healthBar.value = currentHealth;
 
         Debug.Log("Player health: " + currentHealth);
     }
 
+    
     public void TakeDamage(int damage)
     {
-        if (currentHealth <= 0) return;
+        if (currentHealth <= 0)
+            return;
 
-        currentHealth = Mathf.Max(0, currentHealth - damage);
+        float reduction = equipment != null
+            ? equipment.DamageReduction
+            : 0f;
 
-        healthBar.value = currentHealth;
+        int finalDamage = Mathf.CeilToInt(
+            damage * (1f - reduction)
+        );
 
-        Debug.Log("Player health: " + currentHealth);
+        finalDamage = Mathf.Max(0, finalDamage);
+
+        currentHealth = Mathf.Max(
+            0,
+            currentHealth - finalDamage
+        );
+
+        if (healthBar != null)
+            healthBar.value = currentHealth;
+
+        Debug.Log(
+            $"Player took {finalDamage} damage " +
+            $"({reduction * 100f:0}% blocked). " +
+            $"Health: {currentHealth}"
+        );
 
         if (currentHealth == 0)
-        {
             Die();
-        }
     }
+
 
 
     void Die()
