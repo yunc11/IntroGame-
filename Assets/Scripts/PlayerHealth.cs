@@ -14,9 +14,28 @@ public class PlayerHealth : MonoBehaviour
     void Start()
     {
         equipment = GetComponent<PlayerEquipment>();
+        if (healthBar == null)
+        {
+            GameObject bar = GameObject.Find("PlayerHealthBar");
+
+            if (bar != null)
+                healthBar = bar.GetComponent<Slider>();
+        }
+
+        if (gameOverPanel == null)
+        {
+            GameObject panel = GameObject.Find("GameOverPanel");
+
+            if (panel != null)
+                gameOverPanel = panel;
+        }
         currentHealth = maxHealth;
-        healthBar.maxValue = maxHealth;
-        healthBar.value = currentHealth;
+
+        if (healthBar != null)
+        {
+            healthBar.maxValue = maxHealth;
+            healthBar.value = currentHealth;
+        }
 
         Debug.Log("Player health: " + currentHealth);
     }

@@ -22,6 +22,19 @@ public class InventoryUI : MonoBehaviour
     {
         if (playerInventory == null)
         {
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+
+            if (player != null)
+                playerInventory = player.GetComponent<ItemInventory>();
+        }
+
+        if (playerInventory == null)
+        {
+            Debug.LogError("InventoryUI: Could not find Player inventory.");
+            return;
+        }
+        if (playerInventory == null)
+        {
             GameObject player =
                 GameObject.FindGameObjectWithTag("Player");
 

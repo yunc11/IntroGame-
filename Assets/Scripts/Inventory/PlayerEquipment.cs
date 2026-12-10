@@ -10,6 +10,10 @@ public class PlayerEquipment : MonoBehaviour
     [SerializeField] private ItemDefinition woodenSword;
     [SerializeField] private ItemDefinition woodenShield;
 
+    [Header("Equipment Visuals")]
+    [SerializeField] private GameObject woodenSwordVisual;
+    [SerializeField] private GameObject woodenShieldVisual;
+
     [Header("Combat Stats")]
     [SerializeField] private int baseDamage = 10;
     [SerializeField] private int swordDamage = 20;
@@ -33,6 +37,23 @@ public class PlayerEquipment : MonoBehaviour
     {
         if (inventory == null)
             inventory = GetComponent<ItemInventory>();
+        UpdateEquipmentVisuals();
+    }
+    private void OnEnable()
+    {
+        if (inventory == null)
+            inventory = GetComponent<ItemInventory>();
+
+        if (inventory != null)
+            inventory.OnInventoryChanged += UpdateEquipmentVisuals;
+
+        UpdateEquipmentVisuals();
+    }
+
+    private void OnDisable()
+    {
+        if (inventory != null)
+            inventory.OnInventoryChanged -= UpdateEquipmentVisuals;
     }
 
     public void SelectSlot(int index)
@@ -45,7 +66,7 @@ public class PlayerEquipment : MonoBehaviour
             return;
 
         selectedSlot = index;
-
+        UpdateEquipmentVisuals();
         ItemDefinition equipped = GetEquippedItem();
 
         Debug.Log(
@@ -70,4 +91,23 @@ public class PlayerEquipment : MonoBehaviour
     {
         return item != null && GetEquippedItem() == item;
     }
+
+    
+    private void UpdateEquipmentVisuals()
+    {
+        if (woodenSwordVisual != null)
+        {
+            woodenSwordVisual.SetActive(
+                IsEquipped(woodenSword)
+            );
+        }
+
+        if (woodenShieldVisual != null)
+        {
+            woodenShieldVisual.SetActive(
+                IsEquipped(woodenShield)
+            );
+        }
+    }
+
 }

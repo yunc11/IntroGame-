@@ -21,6 +21,13 @@ public class CraftingMenuUI : MonoBehaviour
 
     private void Start()
     {
+        if (craftingSystem == null)
+        {
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+
+            if (player != null)
+                craftingSystem = player.GetComponent<CraftingSystem>();
+        }
         if (craftingSystem == null ||
             craftingSystem.Inventory == null ||
             recipeDropdown == null ||
