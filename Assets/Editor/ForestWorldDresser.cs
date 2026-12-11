@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using TMPro;
 using UnityEngine;
-
 
 public class ForestWorldDresser : EditorWindow
 {
@@ -37,7 +37,7 @@ public class ForestWorldDresser : EditorWindow
 
     private const string RootName = "WorldDressing";
     private Terrain terrain;
-    private Texture2D maskGround, maskExtra, maskZones;
+    private Texture2D maskGround, maskExtra, maskZones, maskSnow;
     private System.Random rng;
     private float modelScale = 1f;
     private Vector2 scroll;
@@ -95,6 +95,7 @@ public class ForestWorldDresser : EditorWindow
         if (GUILayout.Button("8. Signposts")) Run(PlaceSignposts);
         if (GUILayout.Button("9. Boundary walls")) Run(PlaceBoundary);
         if (GUILayout.Button("10. Fog and lighting")) Run(SetupAtmosphere);
+        if (GUILayout.Button("11. Falling snow")) Run(PlaceSnowWeather);
         EditorGUILayout.Space();
         if (GUILayout.Button("Clear all dressing")) Run(ClearAll);
         EditorGUILayout.EndScrollView();
@@ -129,13 +130,15 @@ public class ForestWorldDresser : EditorWindow
         PlaceSignposts();
         PlaceBoundary();
         SetupAtmosphere();
+        PlaceSnowWeather();
         Debug.Log("World Dresser: done. Press Ctrl+S to save the scene.");
     }
 
     // =================================================== 1. ground painting
     private void PaintGround()
     {
-        string[] names = { "Ground_Grass", "Ground_ForestFloor", "Ground_Dirt", "Ground_Rock", "Ground_RiverBed" };
+        string[] names = { "Ground_Grass", "Ground_ForestFloor", "Ground_Dirt", "Ground_Rock", "Ground_RiverBed",
+            "Ground_Snow", "Ground_SnowPath" };
         var layers = new TerrainLayer[names.Length];
         EnsureFolder(textureFolder + "/Layers");
         for (int i = 0; i < names.Length; i++)
@@ -167,10 +170,13 @@ public class ForestWorldDresser : EditorWindow
                 Color g = maskGround.GetPixelBilinear(u, v);
                 float steep = data.GetSteepness(u, v);
                 float hN = data.GetInterpolatedHeight(u, v) / data.size.y;
-                float[] w = { 1f, 0f, 0f, 0f, 0f };
+                Color sn = SnowAt(u, v);
+                float[] w = { 1f, 0f, 0f, 0f, 0f, 0f, 0f };
                 Blend(w, 1, g.g * 0.85f);
                 Blend(w, 2, g.r);
                 Blend(w, 3, Mathf.Max(Smooth(26f, 38f, steep), Smooth(0.36f, 0.46f, hN)));
+                Blend(w, 5, sn.r * (1f - 0.7f * Smooth(40f, 52f, steep)));   // snow, cliffs stay rocky
+                Blend(w, 6, sn.g);                                           // trodden snowy path
                 Blend(w, 4, g.b);
                 for (int l = 0; l < w.Length; l++) maps[y, x, l] = w[l];
             }
@@ -219,7 +225,7 @@ public class ForestWorldDresser : EditorWindow
                 float hN = data.GetInterpolatedHeight(u, v) / size.y;
                 if (e.r > 0.35f || steep > 36f || hN > 0.6f) continue;
 
-                bool mountain = hN > 0.34f || zn.r > 0.5f;
+                bool mountain = hN > 0.34f || zn.r > 0.5f || SnowAt(u, v).r > 0.4f;
                 float chance = mountain ? 0.18f : g.g * 0.95f;
                 if (Random01() > chance) continue;
 
@@ -305,7 +311,8 @@ public class ForestWorldDresser : EditorWindow
                 if (terrain.terrainData.GetSteepness(u, v) > 30f) continue;
                 if (Random01() > openTreeChance) continue;
 
-                var pool = zn.b > 0.5f ? Pick((dead, 0.6f), (pine, 0.4f)) : Pick((broad, 0.6f), (pine, 0.4f));
+                var pool = zn.b > 0.5f ? Pick((dead, 0.6f), (pine, 0.4f))
+                    : SnowAt(u, v).r > 0.4f ? Pick((pine, 0.85f), (dead, 0.15f)) : Pick((broad, 0.6f), (pine, 0.4f));
                 if (pool.Count == 0) continue;
                 GameObject tree = Spawn(pool, parent, px, pz, Rand(0.85f, 1.25f));
                 AddTrunkCollider(tree);
@@ -371,6 +378,7 @@ public class ForestWorldDresser : EditorWindow
                 Color e = maskExtra.GetPixelBilinear(u, v);
                 float hN = data.GetInterpolatedHeight(u, v) / data.size.y;
                 if (e.g < 0.5f || g.r > 0.2f || g.b > 0.05f || hN > 0.34f || data.GetSteepness(u, v) > 30f) continue;
+                if (SnowAt(u, v).r > 0.25f) continue;
                 float clump = Mathf.PerlinNoise(u * 40f + seed % 1000, v * 40f);
                 float amount = grassAmount * 0.4f * Smooth(0.35f, 0.65f, clump) * (1f - 0.6f * g.g);
                 if (Random01() < amount) layers[rng.Next(protos.Count)][y, x] = 1;
@@ -418,6 +426,7 @@ public class ForestWorldDresser : EditorWindow
             float steep = terrain.terrainData.GetSteepness(u, v);
             float hN = terrain.terrainData.GetInterpolatedHeight(u, v) / size.y;
             if (maskExtra.GetPixelBilinear(u, v).g < 0.5f && hN < 0.3f) continue;   // keep props inside the map
+            if (!collider && harvest == null && parent.name == "Plants" && SnowAt(u, v).r > 0.3f) continue;
             float p = rule(maskGround.GetPixelBilinear(u, v), maskExtra.GetPixelBilinear(u, v),
                 maskZones.GetPixelBilinear(u, v), steep, hN);
             if (Random01() > p) continue;
@@ -430,37 +439,35 @@ public class ForestWorldDresser : EditorWindow
     }
 
     // ========================================== 6. river, pond and bridge
+    // Water heights come from the generator, which carved the channel so the banks sit above the water.
     private void PlaceWater()
     {
         Transform parent = Group("Water");
-        TerrainData data = terrain.terrainData;
         Vector3 origin = terrain.transform.position;
-        Vector2[] pts = WorldLayoutData.River.Select(ToWorld2).ToArray();
-        float half = WorldLayoutData.RiverHalfWidth * Scale + 1.8f;
+        float hScale = terrain.terrainData.size.y / WorldLayoutData.TerrainHeight;
+        Vector3 pond = WorldLayoutData.Pond;
+        Vector2 pc = ToWorld2(new Vector2(pond.x, pond.y));
+        float pr = pond.z * Scale + 1.5f;
+        float pondY = WorldLayoutData.PondWaterY * hScale;
 
-        // Water height at each point: a little below the lower bank, never rising downstream.
-        var ys = new float[pts.Length];
-        for (int i = 0; i < pts.Length; i++)
-        {
-            Vector2 dir = (pts[Mathf.Min(i + 1, pts.Length - 1)] - pts[Mathf.Max(i - 1, 0)]).normalized;
-            Vector2 n = new Vector2(-dir.y, dir.x);
-            float l = HeightAt(pts[i] + n * (half + 1.5f)), r = HeightAt(pts[i] - n * (half + 1.5f));
-            float bed = HeightAt(pts[i]);
-            ys[i] = Mathf.Max(bed + 1.0f, Mathf.Min(l, r) - 0.4f);
-            if (i > 0) ys[i] = Mathf.Min(ys[i], ys[i - 1]);
-        }
-
+        // River ribbon (starts at the pond edge so the two surfaces don't overlap).
         var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+        Vector2[] pts = WorldLayoutData.River.Select(ToWorld2).ToArray();
         float along = 0f;
+        Vector2 last = Vector2.zero;
         for (int i = 0; i < pts.Length; i++)
         {
+            if (Vector2.Distance(pts[i], pc) < pr * 0.75f) continue;
             Vector2 dir = (pts[Mathf.Min(i + 1, pts.Length - 1)] - pts[Mathf.Max(i - 1, 0)]).normalized;
             Vector2 n = new Vector2(-dir.y, dir.x);
-            if (i > 0) along += Vector2.Distance(pts[i], pts[i - 1]);
+            if (verts.Count > 0) along += Vector2.Distance(pts[i], last);
+            last = pts[i];
+            float half = WorldLayoutData.RiverHalfWidths[i] * Scale;
+            float y = WorldLayoutData.RiverWaterY[i] * hScale;
             Vector2 a = pts[i] + n * half, b = pts[i] - n * half;
-            verts.Add(new Vector3(a.x, ys[i], a.y)); verts.Add(new Vector3(b.x, ys[i], b.y));
+            verts.Add(new Vector3(a.x, y, a.y)); verts.Add(new Vector3(b.x, y, b.y));
             uvs.Add(new Vector2(0f, along / 8f)); uvs.Add(new Vector2(1f, along / 8f));
-            if (i > 0)
+            if (verts.Count > 2)
             {
                 int k = verts.Count - 4;
                 tris.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 });
@@ -471,20 +478,13 @@ public class ForestWorldDresser : EditorWindow
         river.transform.position = new Vector3(0f, origin.y, 0f);
         SaveMeshAndAttach(river, verts, uvs, tris, "RiverMesh", WaterMaterial());
 
-        // Plunge pool under the waterfall.
-        Vector3 pond = WorldLayoutData.Pond;
-        Vector2 pc = ToWorld2(new Vector2(pond.x, pond.y));
-        float pr = pond.z * Scale + 2f;
-        int nearest = 0;
-        for (int i = 1; i < pts.Length; i++)
-            if (Vector2.Distance(pts[i], pc) < Vector2.Distance(pts[nearest], pc)) nearest = i;
-        float py = ys[nearest];
-        var pv = new List<Vector3> { new Vector3(pc.x, py, pc.y) }; var puv = new List<Vector2> { Vector2.one * 0.5f };
+        // Spring pool at the foot of the mountain (the river's source).
+        var pv = new List<Vector3> { new Vector3(pc.x, pondY - 0.02f, pc.y) }; var puv = new List<Vector2> { Vector2.one * 0.5f };
         var pt = new List<int>();
         for (int i = 0; i <= 32; i++)
         {
             float ang = i / 32f * Mathf.PI * 2f;
-            pv.Add(new Vector3(pc.x + Mathf.Cos(ang) * pr, py, pc.y + Mathf.Sin(ang) * pr));
+            pv.Add(new Vector3(pc.x + Mathf.Cos(ang) * pr, pondY - 0.02f, pc.y + Mathf.Sin(ang) * pr));
             puv.Add(new Vector2(0.5f + Mathf.Cos(ang) * 0.5f, 0.5f + Mathf.Sin(ang) * 0.5f));
             if (i > 0) pt.AddRange(new[] { 0, i + 1, i });
         }
@@ -570,33 +570,75 @@ public class ForestWorldDresser : EditorWindow
     }
 
     // ======================================================== 8. signposts
+    // A wooden post beside the path with arrow planks that point at each destination.
     private void PlaceSignposts()
     {
         Transform parent = Group("Signposts");
-        Material post = SimpleMaterial("Wood_SignPost", new Color(0.35f, 0.24f, 0.15f));
-        Material board = SimpleMaterial("Wood_SignBoard", new Color(0.72f, 0.56f, 0.36f));
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Material post = SimpleMaterial("Wood_SignPost", new Color(0.33f, 0.22f, 0.13f));
+        Material[] planks = { SimpleMaterial("Wood_SignBoard", new Color(0.72f, 0.55f, 0.34f)),
+                              SimpleMaterial("Wood_SignBoard2", new Color(0.62f, 0.46f, 0.28f)) };
+        Material stone = SimpleMaterial("Stone_SignBase", new Color(0.48f, 0.48f, 0.5f));
+        Color ink = new Color(0.18f, 0.1f, 0.04f);
+
         foreach (var s in WorldLayoutData.Signs)
         {
             Vector2 p2 = ToWorld2(s.pos);
             var sign = new GameObject(s.name);
             sign.transform.SetParent(parent);
             sign.transform.position = new Vector3(p2.x, terrain.transform.position.y + HeightAt(p2), p2.y);
-            Box(sign.transform, "Post", new Vector3(0, 1.2f, 0), new Vector3(0.15f, 2.4f, 0.15f), post);
+
+            Box(sign.transform, "Post", new Vector3(0, 1.3f, 0), new Vector3(0.18f, 2.9f, 0.18f), post);
+            NoCollider(Box(sign.transform, "Cap", new Vector3(0, 2.78f, 0), new Vector3(0.28f, 0.08f, 0.28f), post));
+            for (int i = 0; i < 5; i++)                                       // small stone pile at the base
+            {
+                float a = i / 5f * Mathf.PI * 2f + Rand(0f, 0.5f);
+                var st = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                st.name = "Stone" + i;
+                st.transform.SetParent(sign.transform, false);
+                st.transform.localPosition = new Vector3(Mathf.Cos(a) * 0.28f, 0.05f, Mathf.Sin(a) * 0.28f);
+                st.transform.localScale = new Vector3(Rand(0.25f, 0.4f), Rand(0.15f, 0.25f), Rand(0.25f, 0.4f));
+                st.GetComponent<MeshRenderer>().sharedMaterial = stone;
+                NoCollider(st);
+            }
+
             for (int i = 0; i < s.lines.Length; i++)
             {
-                float y = 2.1f - i * 0.45f;
-                Box(sign.transform, "Board" + i, new Vector3(0, y, -0.1f), new Vector3(2.1f, 0.35f, 0.06f), board);
-                var t = new GameObject("Text" + i);
-                t.transform.SetParent(sign.transform, false);
-                t.transform.localPosition = new Vector3(0, y, -0.14f);
-                var tm = t.AddComponent<TextMesh>();
-                tm.text = s.lines[i]; tm.font = font; tm.fontSize = 48; tm.characterSize = 0.035f;
-                tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center;
-                tm.color = new Color(0.2f, 0.12f, 0.05f);
-                t.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                float len = Mathf.Clamp(0.9f + 0.085f * s.lines[i].Length, 1.3f, 2.1f);
+                var arrow = new GameObject("Arrow_" + s.lines[i]);
+                arrow.transform.SetParent(sign.transform, false);
+                arrow.transform.localPosition = new Vector3(0, 2.45f - i * 0.4f, 0);
+                // Plank's +X points at the destination (yaw 0 = +Z).
+                arrow.transform.localRotation = Quaternion.Euler(0f, s.yaws[i] - 90f + Rand(-3f, 3f), Rand(-2.5f, 2.5f));
+                Material m = planks[i % planks.Length];
+                NoCollider(Box(arrow.transform, "Board", new Vector3(len * 0.5f - 0.05f, 0, 0), new Vector3(len, 0.3f, 0.06f), m));
+                var tip = NoCollider(Box(arrow.transform, "Tip", new Vector3(len - 0.05f, 0, 0), new Vector3(0.212f, 0.212f, 0.06f), m));
+                tip.transform.localRotation = Quaternion.Euler(0, 0, 45f);
+                AddLabel(arrow.transform, s.lines[i], new Vector3(len * 0.45f, 0, -0.036f), 0f, len - 0.35f, ink);
+                AddLabel(arrow.transform, s.lines[i], new Vector3(len * 0.45f, 0, 0.036f), 180f, len - 0.35f, ink);
             }
         }
+    }
+
+    private static void AddLabel(Transform parent, string text, Vector3 pos, float yaw, float width, Color color)
+    {
+        var go = new GameObject("Label");
+        go.transform.SetParent(parent, false);
+        var tmp = go.AddComponent<TextMeshPro>();
+        tmp.text = text;
+        tmp.enableAutoSizing = true; tmp.fontSizeMin = 0.4f; tmp.fontSizeMax = 2.2f;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = color;
+        tmp.rectTransform.sizeDelta = new Vector2(width, 0.24f);
+        go.transform.localPosition = pos;
+        go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+    }
+
+    private static GameObject NoCollider(GameObject go)
+    {
+        var c = go.GetComponent<Collider>();
+        if (c != null) DestroyImmediate(c);
+        return go;
     }
 
     // =================================================== 9. boundary walls
@@ -644,6 +686,33 @@ public class ForestWorldDresser : EditorWindow
         sun.shadows = LightShadows.Soft;
         sun.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
     }
+
+    // ================================================== 11. falling snow
+    private void PlaceSnowWeather()
+    {
+        Transform parent = Group("Weather");
+        if (maskSnow == null) { Debug.LogWarning("World Dresser: Mask_Snow.png not found, no falling snow."); return; }
+        var go = new GameObject("SnowWeather");
+        go.transform.SetParent(parent);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.loop = true; main.playOnAwake = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = 9f; main.startSpeed = 0f;
+        main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.16f);
+        main.gravityModifier = 0.06f; main.maxParticles = 4000;
+        main.startColor = new Color(1f, 1f, 1f, 0.9f);
+        var em = ps.emission; em.rateOverTime = 0f;
+        var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(50f, 1f, 50f);
+        var noise = ps.noise; noise.enabled = true; noise.strength = 0.6f; noise.frequency = 0.3f;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.sharedMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Default-ParticleSystem.mat");
+        var w = go.AddComponent<SnowWeather>();
+        w.snowMask = maskSnow; w.terrain = terrain;
+    }
+
+    private Color SnowAt(float u, float v) => maskSnow != null ? maskSnow.GetPixelBilinear(u, v) : Color.clear;
 
     // ============================================================ clear
     private void ClearAll()
@@ -698,6 +767,8 @@ public class ForestWorldDresser : EditorWindow
         maskGround = FindTexture(maskFolder, "Mask_Ground");
         maskExtra = FindTexture(maskFolder, "Mask_Extra");
         maskZones = FindTexture(maskFolder, "Mask_Zones");
+        maskSnow = FindTexture(maskFolder, "Mask_Snow");                  // optional
+        if (maskSnow != null) SetTextureImport(maskSnow, true, false, true);
         return true;
     }
 
@@ -813,7 +884,7 @@ public class ForestWorldDresser : EditorWindow
 
     private Material WaterMaterial()
     {
-        Material m = SimpleMaterial("Water_River", new Color(0.25f, 0.55f, 0.72f, 0.75f));
+        Material m = SimpleMaterial("Water_River", new Color(0.22f, 0.52f, 0.7f, 0.8f));
         m.SetFloat("_Mode", 3f);
         m.SetOverrideTag("RenderType", "Transparent");
         m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
