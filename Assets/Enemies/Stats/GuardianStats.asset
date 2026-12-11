@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d1aea0d8c408304094eb0810a805d51, type: 3}
+  m_Name: GuardianStats
+  m_EditorClassIdentifier: 
+  displayName: Ancient Guardian
+  glowColor: {r: 0.7, g: 0.3, b: 1, a: 1}
+  maxHealth: 160
+  knockbackResistance: 0.7
+  patrolSpeed: 1.6
+  chaseSpeed: 3.9
+  patrolRadius: 7
+  patrolWaitTime: {x: 1, y: 3}
+  leashRange: 45
+  detectionRange: 13
+  loseSightMultiplier: 1.6
+  alertTime: 0.5
+  searchDuration: 4
+  attackRange: 2.6
+  attackDamage: 22
+  attackCooldown: 2
+  attackWindup: 0.8

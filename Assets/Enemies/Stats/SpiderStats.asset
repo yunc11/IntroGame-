@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d1aea0d8c408304094eb0810a805d51, type: 3}
+  m_Name: SpiderStats
+  m_EditorClassIdentifier: 
+  displayName: Spider
+  glowColor: {r: 0.3, g: 1, b: 0.55, a: 1}
+  maxHealth: 40
+  knockbackResistance: 0
+  patrolSpeed: 2.4
+  chaseSpeed: 5.8
+  patrolRadius: 10
+  patrolWaitTime: {x: 1, y: 3}
+  leashRange: 45
+  detectionRange: 9
+  loseSightMultiplier: 1.6
+  alertTime: 0.35
+  searchDuration: 4
+  attackRange: 1.8
+  attackDamage: 6
+  attackCooldown: 0.9
+  attackWindup: 0.25

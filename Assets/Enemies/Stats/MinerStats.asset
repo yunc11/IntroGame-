@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d1aea0d8c408304094eb0810a805d51, type: 3}
+  m_Name: MinerStats
+  m_EditorClassIdentifier: 
+  displayName: Corrupted Miner
+  glowColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  maxHealth: 90
+  knockbackResistance: 0.3
+  patrolSpeed: 1.8
+  chaseSpeed: 4.3
+  patrolRadius: 8
+  patrolWaitTime: {x: 1, y: 3}
+  leashRange: 45
+  detectionRange: 11
+  loseSightMultiplier: 1.6
+  alertTime: 0.45
+  searchDuration: 4
+  attackRange: 2.2
+  attackDamage: 14
+  attackCooldown: 1.6
+  attackWindup: 0.5
