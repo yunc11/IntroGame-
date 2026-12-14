@@ -33,7 +33,6 @@ public class EnemyAI : MonoBehaviour
     private EnemyFeedback feedback;
     private Transform player;
     private PlayerHealth playerHealth;
-    private PlayerInventory playerInventory;
 
     private Vector3 home;
     private Vector3 lastKnownPlayerPos;
@@ -46,7 +45,7 @@ public class EnemyAI : MonoBehaviour
     public float CurrentDetectionRange =>
         stats.detectionRange * (1f + boostPerCore * CarriedCores);
 
-    private int CarriedCores => playerInventory != null ? playerInventory.Cores : 0;
+    private int CarriedCores => QuestItem.Count(QuestItemType.EnergyCore);   // cores the player has collected
 
     private void Awake()
     {
@@ -72,7 +71,6 @@ public class EnemyAI : MonoBehaviour
             player = p.transform;
             playerHealth = p.GetComponent<PlayerHealth>();
         }
-        playerInventory = FindFirstObjectByType<PlayerInventory>();
 
         health.OnDied += HandleDeath;
         health.OnDamaged += HandleDamaged;

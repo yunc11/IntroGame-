@@ -7,7 +7,6 @@ using UnityEngine;
 using UnityEngine.AI;
 using Unity.AI.Navigation;
 
-
 public static class SetPieceBuilder
 {
     private const string RootName = "SetPieces";
@@ -24,7 +23,7 @@ public static class SetPieceBuilder
 
     // Palette
     private static Material wood, darkWood, plaster, roof, roof2, stone, darkStone, mossM, canvas, canvas2, metal,
-        ore, gold, darkness, ice, fire, lampGlow, web, bone, eggSac, water, hay, cloth;
+        ore, gold, darkness, ice, fire, lampGlow, web, bone, eggSac, water, hay, cloth, glass, tunnelStone;
 
     [MenuItem("Tools/Dimension Instability/Build Set Pieces")]
     public static void Build()
@@ -142,24 +141,6 @@ public static class SetPieceBuilder
         Cube(gate, "Board", new Vector3(0, 7.9f, 0.1f), new Vector3(3.6f, 0.9f, 0.12f), wood, null, false);
         Label(gate, "OLD MINE", new Vector3(0, 7.9f, 0.18f), 180f, 3.2f, 0.7f, new Color(0.15f, 0.08f, 0.03f));
 
-        // Barrier that sinks into the ground when the gate opens.
-        var bar = new GameObject("MineGateBarrier").transform;
-        bar.SetParent(gate, false);
-        for (int i = -4; i <= 4; i++)
-        {
-            Cube(bar, "Plank", new Vector3(i * 0.66f, 3f, 0), new Vector3(0.55f, 6.2f, 0.18f), Pick(wood, darkWood), null, false);
-            Cube(bar, "Spike", new Vector3(i * 0.66f, 6.1f, 0), new Vector3(0.39f, 0.39f, 0.18f), darkWood, new Vector3(0, 0, 45f), false);
-        }
-        foreach (float y in new[] { 1f, 3f, 5f })
-            Cube(bar, "Bar", new Vector3(0, y, 0.15f), new Vector3(6.2f, 0.25f, 0.12f), metal, null, false);
-        var block = bar.gameObject.AddComponent<BoxCollider>();
-        block.center = new Vector3(0, 3f, 0); block.size = new Vector3(6.2f, 6.2f, 0.6f);
-        var obst = bar.gameObject.AddComponent<NavMeshObstacle>();
-        obst.carving = true; obst.shape = NavMeshObstacleShape.Box; obst.center = block.center; obst.size = block.size;
-        var gb = bar.gameObject.AddComponent<GateBarrier>();
-        gb.gateId = "MineGate"; gb.openDepth = 6.6f;
-        bar.gameObject.AddComponent<NavMeshModifier>().ignoreFromBuild = true;   // the obstacle blocks it instead
-
         // Palisade across the valley, stopping where the slope becomes a cliff.
         Vector2 side = new Vector2(gate.right.x, gate.right.z);
         for (int s = -1; s <= 1; s += 2)
@@ -200,12 +181,12 @@ public static class SetPieceBuilder
                 Cube(cave, "Post", new Vector3(s * 1.9f, 1.7f, 0), new Vector3(0.45f, 4.2f, 0.45f), darkWood);
             Cube(cave, "Lintel", new Vector3(0, 3.7f, 0), new Vector3(4.6f, 0.5f, 0.55f), darkWood);
             Cube(cave, "Brace", new Vector3(0, 3.7f, -1.4f), new Vector3(4.2f, 0.4f, 0.4f), wood, null, false);
-            Cube(cave, "Darkness", new Vector3(0, 1.4f, -2.6f), new Vector3(3.4f, 4.4f, 5f), darkness);
+            Tunnel(cave, -0.15f, 3.3f, 3.4f, 3.6f, true);
             // Rock surround hides the back of the box.
             for (int i = 0; i < 7; i++)
             {
                 float a = Mathf.Lerp(-80f, 80f, i / 6f) * Mathf.Deg2Rad;
-                Vector3 local = new Vector3(Mathf.Sin(a) * 3.4f, 1.2f + Mathf.Cos(a) * 3.0f, -1.6f + Rand(-0.4f, 0.3f));
+                Vector3 local = new Vector3(Mathf.Sin(a) * 3.9f, 1.7f + Mathf.Cos(a) * 3.6f, -1.6f + Rand(-0.4f, 0.3f));
                 Rock(cave, local, Rand(2.6f, 3.6f));
             }
             Rock(cave, new Vector3(0, 4.5f, -3f), 4.5f);
@@ -334,7 +315,7 @@ public static class SetPieceBuilder
             Cube(t, "Pillar", new Vector3(s * 1.7f, 1.6f, 0), new Vector3(0.8f, 3.4f, 0.8f), stone);
         Cube(t, "Lintel", new Vector3(0, 3.5f, 0), new Vector3(4.6f, 0.7f, 1f), stone);
         Cube(t, "Pediment", new Vector3(0, 4.9f, -0.1f), new Vector3(2.4f, 2.4f, 0.8f), stone, new Vector3(0, 0, 45f), false);
-        Cube(t, "Darkness", new Vector3(0, 1.5f, -1.8f), new Vector3(2.6f, 3f, 3f), darkness);
+        Tunnel(t, -0.4f, 2.5f, 3.0f, 2.6f, false);
         for (int i = 0; i < 4; i++)                                     // flagstones up to the door
             Cube(t, "Flagstone", new Vector3(Rand(-0.3f, 0.3f), 0.03f, 1.0f + i * 0.9f), new Vector3(Rand(1.2f, 1.8f), 0.12f, 0.75f),
                 darkStone, new Vector3(0, Rand(-10f, 10f), 0), false);
@@ -452,7 +433,7 @@ public static class SetPieceBuilder
         Cube(t, "DoorStep", new Vector3(0, 0.12f, d * 0.5f + 0.45f), new Vector3(1.4f, 0.25f, 0.6f), darkStone, null, false);
         for (int s = -1; s <= 1; s += 2)
         {
-            Cube(t, "Window", new Vector3(s * (w * 0.5f + 0.04f), baseY + 1.6f, 0), new Vector3(0.08f, 0.6f, 0.75f), darkness, null, false);
+            Cube(t, "Window", new Vector3(s * (w * 0.5f + 0.04f), baseY + 1.6f, 0), new Vector3(0.08f, 0.6f, 0.75f), glass, null, false);
             Cube(t, "Shutter", new Vector3(s * (w * 0.5f + 0.08f), baseY + 1.6f, 0.6f), new Vector3(0.05f, 0.65f, 0.38f), wood, new Vector3(0, s * 20f, 0), false);
         }
         // Gable roof along Z
@@ -525,10 +506,7 @@ public static class SetPieceBuilder
         back.SetParent(t, false); back.localPosition = new Vector3(0, 0, -len * 0.5f + 0.03f);
         back.localScale = new Vector3(1f, h / half, 1f);
         Cube(back, "BackFill", Vector3.zero, new Vector3(half * 1.414f, half * 1.414f, 0.05f), mat, new Vector3(0, 0, 45f), false);
-        var front = new GameObject("Opening").transform;
-        front.SetParent(t, false); front.localPosition = new Vector3(0, 0, len * 0.5f - 0.05f);
-        front.localScale = new Vector3(0.55f, h / half * 0.55f, 1f);
-        Cube(front, "Dark", Vector3.zero, new Vector3(half * 1.414f, half * 1.414f, 0.04f), darkness, new Vector3(0, 0, 45f), false);
+        Cube(t, "GroundSheet", new Vector3(0, 0.02f, 0), new Vector3(half * 1.8f, 0.04f, len - 0.1f), mat, null, false);
         Cube(t, "RidgePole", new Vector3(0, h, 0), new Vector3(0.08f, 0.08f, len + 0.4f), darkWood, null, false);
         Cube(t, "Bedroll", new Vector3(0, 0.08f, 0.2f), new Vector3(0.8f, 0.14f, 1.9f), cloth, null, false);
         ClearArea(p, 2.4f);
@@ -751,6 +729,33 @@ public static class SetPieceBuilder
         var c = Sph(t, "Cocoon", new Vector3(0, 0.9f, 0), new Vector3(0.7f, 1.8f, 0.7f), eggSac);
         c.transform.localRotation = Quaternion.Euler(Rand(-20f, 20f), 0, Rand(-20f, 20f));
         Line(t, "Thread", new[] { new Vector3(0, 1.7f, 0), new Vector3(Rand(-1f, 1f), 4.5f, Rand(-1f, 1f)) }, 0.03f);
+    }
+
+    /// <summary>
+    /// A short recessed passage behind a doorway: floor, walls and ceiling in dark stone, optional timber frames,
+    /// a black back wall far enough in to read as depth, and an invisible blocker at the mouth.
+    /// </summary>
+    private static void Tunnel(Transform t, float mouthZ, float w, float h, float depth, bool beams)
+    {
+        var tun = new GameObject("Tunnel").transform;
+        tun.SetParent(t, false);
+        float zc = mouthZ - depth * 0.5f;
+        Cube(tun, "Floor", new Vector3(0, -0.05f, zc), new Vector3(w + 0.6f, 0.1f, depth), tunnelStone, null, false);
+        Cube(tun, "Ceiling", new Vector3(0, h + 0.15f, zc), new Vector3(w + 0.6f, 0.3f, depth), tunnelStone, null, false);
+        for (int s = -1; s <= 1; s += 2)
+            Cube(tun, "Wall", new Vector3(s * (w * 0.5f + 0.15f), h * 0.5f, zc), new Vector3(0.3f, h + 0.2f, depth), tunnelStone, null, false);
+        Cube(tun, "Back", new Vector3(0, h * 0.5f, mouthZ - depth), new Vector3(w + 0.1f, h + 0.1f, 0.1f), darkness, null, false);
+        if (beams)
+            for (float z = mouthZ - 1.1f; z > mouthZ - depth + 0.4f; z -= 1.1f)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                    Cube(tun, "Prop", new Vector3(s * (w * 0.5f - 0.15f), h * 0.5f, z), new Vector3(0.22f, h, 0.22f), darkWood, null, false);
+                Cube(tun, "Cap", new Vector3(0, h - 0.1f, z), new Vector3(w, 0.22f, 0.25f), darkWood, null, false);
+            }
+        var block = new GameObject("Blocker");
+        block.transform.SetParent(tun, false);
+        block.transform.localPosition = new Vector3(0, h * 0.5f, mouthZ - 0.3f);
+        block.AddComponent<BoxCollider>().size = new Vector3(w, h, 0.4f);
     }
 
     private static void Overgrow(Transform t, float radius, int count)
@@ -1089,6 +1094,8 @@ public static class SetPieceBuilder
         ice = Mat("SP_IceCrystal", new Color(0.6f, 0.88f, 1f), emission: new Color(0.25f, 0.6f, 0.9f), gloss: 0.9f);
         lampGlow = Mat("SP_LampGlow", new Color(1f, 0.85f, 0.5f), emission: new Color(1f, 0.7f, 0.3f) * 1.5f);
 
+        glass = Mat("SP_WindowGlass", new Color(0.12f, 0.16f, 0.2f), gloss: 0.85f);
+        tunnelStone = Mat("SP_TunnelStone", new Color(0.16f, 0.14f, 0.13f), gloss: 0.05f);
         darkness = Load("SP_Darkness") ?? Create("SP_Darkness", Shader.Find("Unlit/Color"));
         darkness.color = Color.black;
         web = Load("SP_Web") ?? Create("SP_Web", Shader.Find("Sprites/Default"));
