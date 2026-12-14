@@ -6,6 +6,7 @@ using UnityEditor;
 using TMPro;
 using UnityEngine;
 
+
 public class ForestWorldDresser : EditorWindow
 {
     // ------------------------------------------------------------ settings
@@ -344,10 +345,12 @@ public class ForestWorldDresser : EditorWindow
         var protos = new List<DetailPrototype>();
         foreach (var m in Models(grassPrefixes).Where(m => m.GetComponent<MeshFilter>() != null).Take(4))
         {
+            var mr = m.GetComponent<MeshRenderer>();
+            if (mr != null && mr.sharedMaterial != null) { mr.sharedMaterial.enableInstancing = true; EditorUtility.SetDirty(mr.sharedMaterial); }
             protos.Add(new DetailPrototype
             {
                 prototype = m, usePrototypeMesh = true, renderMode = DetailRenderMode.VertexLit,
-                useInstancing = false, healthyColor = Color.white, dryColor = new Color(0.85f, 0.9f, 0.7f),
+                useInstancing = true, healthyColor = Color.white, dryColor = new Color(0.85f, 0.9f, 0.7f),
                 minWidth = 0.8f * modelScale, maxWidth = 1.3f * modelScale,
                 minHeight = 0.7f * modelScale, maxHeight = 1.2f * modelScale, noiseSpread = 0.3f,
             });
@@ -380,12 +383,13 @@ public class ForestWorldDresser : EditorWindow
                 if (e.g < 0.5f || g.r > 0.2f || g.b > 0.05f || hN > 0.34f || data.GetSteepness(u, v) > 30f) continue;
                 if (SnowAt(u, v).r > 0.25f) continue;
                 float clump = Mathf.PerlinNoise(u * 40f + seed % 1000, v * 40f);
-                float amount = grassAmount * 0.4f * Smooth(0.35f, 0.65f, clump) * (1f - 0.6f * g.g);
+                float amount = grassAmount * 0.25f * Smooth(0.35f, 0.65f, clump) * (1f - 0.6f * g.g);
                 if (Random01() < amount) layers[rng.Next(protos.Count)][y, x] = 1;
             }
         }
         for (int i = 0; i < protos.Count; i++) data.SetDetailLayer(0, 0, i, layers[i]);
-        terrain.detailObjectDistance = 55f;
+        terrain.detailObjectDistance = 40f;
+        terrain.detailObjectDensity = 0.7f;
     }
 
     // ============================================================ 5. props
@@ -397,7 +401,7 @@ public class ForestWorldDresser : EditorWindow
         Transform plants = Group("Plants");
 
         Scatter(Models(rockPrefixes), rocks, (int)(160 * propAmount), 0.9f, 2.4f, true, "Stone",
-            (g, e, z, steep, hN) => e.r < 0.4f && steep < 38f ? (hN > 0.3f ? 0.7f : 0.15f + 0.3f * z.g) : 0f);
+            (g, e, z, steep, hN) => e.r < 0.4f && steep < 24f ? (hN > 0.3f ? 0.3f : 0.15f + 0.3f * z.g) : 0f);
         Scatter(Models(pebblePrefixes), rocks, (int)(160 * propAmount), 0.6f, 1.4f, false, null,
             (g, e, z, steep, hN) => e.g > 0.5f && g.r < 0.4f && steep < 30f ? Mathf.Max(e.r * 0.5f, 0.05f) : 0f);
         Scatter(Models(bushPrefixes), plants, (int)(220 * propAmount), 0.7f, 1.2f, false, null,
@@ -430,12 +434,28 @@ public class ForestWorldDresser : EditorWindow
             float p = rule(maskGround.GetPixelBilinear(u, v), maskExtra.GetPixelBilinear(u, v),
                 maskZones.GetPixelBilinear(u, v), steep, hN);
             if (Random01() > p) continue;
+            if (parent.name == "Rocks" && NearPath(u, v, 3f)) continue;
             GameObject go = Spawn(models, parent, u * size.x, v * size.z, Rand(minS, maxS));
             if (collider)
-                foreach (var mf in go.GetComponentsInChildren<MeshFilter>()) mf.gameObject.AddComponent<MeshCollider>();
-            if (harvest != null) MakeHarvestable(go, harvest, 1, 3, 120f);
+            {
+                var b = go.GetComponentInChildren<Renderer>().bounds;
+                go.transform.position -= Vector3.up * b.size.y * (0.2f + steep / 90f * 0.6f);
+            }
             placed++;
         }
+    }
+
+    // True if a path or the river (bridges) is within 'metres' of this spot.
+    private bool NearPath(float u, float v, float metres)
+    {
+        Vector3 size = terrain.terrainData.size;
+        for (int i = 0; i < 9; i++)
+        {
+            float a = i * 0.785f, r = i == 8 ? 0f : metres;
+            Color g = maskGround.GetPixelBilinear(u + Mathf.Cos(a) * r / size.x, v + Mathf.Sin(a) * r / size.z);
+            if (g.r > 0.05f || g.b > 0.05f) return true;
+        }
+        return false;
     }
 
     // ========================================== 6. river, pond and bridge
@@ -493,24 +513,102 @@ public class ForestWorldDresser : EditorWindow
         pool.transform.position = new Vector3(0f, origin.y, 0f);
         SaveMeshAndAttach(pool, pv, puv, pt, "PondMesh", WaterMaterial());
 
-        // Bridge across the river, oriented from the layout data.
-        Vector2 bp = ToWorld2(WorldLayoutData.BridgePos);
-        float deckY = 0f;
-        Vector2 across = new Vector2(Mathf.Sin(WorldLayoutData.BridgeYaw * Mathf.Deg2Rad),
-            Mathf.Cos(WorldLayoutData.BridgeYaw * Mathf.Deg2Rad));
-        deckY = Mathf.Max(HeightAt(bp + across * 11f), HeightAt(bp - across * 11f)) + 0.15f;
-        var bridge = new GameObject("OldBridge");
-        bridge.transform.SetParent(parent);
-        bridge.transform.position = new Vector3(bp.x, origin.y + deckY, bp.y);
-        bridge.transform.rotation = Quaternion.Euler(0f, WorldLayoutData.BridgeYaw, 0f);
-        Material wood = SimpleMaterial("Wood_Bridge", new Color(0.45f, 0.3f, 0.18f));
-        Box(bridge.transform, "Deck", Vector3.zero, new Vector3(3.4f, 0.25f, 24f), wood);
-        Box(bridge.transform, "RailL", new Vector3(-1.6f, 0.65f, 0), new Vector3(0.15f, 0.15f, 24f), wood);
-        Box(bridge.transform, "RailR", new Vector3(1.6f, 0.65f, 0), new Vector3(0.15f, 0.15f, 24f), wood);
-        for (int i = -5; i <= 5; i++)
+        // Old wooden bridge (hub -> north) and the stone bridge at the Frozen Crossing (-> ruins).
+        float yaw = WorldLayoutData.BridgeYaw;
+        BuildBridge(parent, "OldBridge", ToWorld2(WorldLayoutData.BridgePos),
+            new Vector2(Mathf.Sin(yaw * Mathf.Deg2Rad), Mathf.Cos(yaw * Mathf.Deg2Rad)), false);
+
+        Vector2 cross = Vector2.zero; bool found = false;
+        foreach (var m in WorldLayoutData.Markers) if (m.name == "IceCrossing") { cross = ToWorld2(m.pos); found = true; }
+        if (found)
         {
-            Box(bridge.transform, "PostL" + i, new Vector3(-1.6f, 0.3f, i * 2.3f), new Vector3(0.18f, 0.75f, 0.18f), wood);
-            Box(bridge.transform, "PostR" + i, new Vector3(1.6f, 0.3f, i * 2.3f), new Vector3(0.18f, 0.75f, 0.18f), wood);
+            int ni = NearestRiver(cross);
+            Vector2 a = ToWorld2(WorldLayoutData.River[Mathf.Max(ni - 1, 0)]), b = ToWorld2(WorldLayoutData.River[Mathf.Min(ni + 1, WorldLayoutData.River.Length - 1)]);
+            Vector2 flow = (b - a).normalized;
+            Vector2 across = new Vector2(-flow.y, flow.x);
+            Vector2 temple = cross;
+            foreach (var m in WorldLayoutData.Markers) if (m.name == "Temple") temple = ToWorld2(m.pos);
+            if (Vector2.Dot(temple - cross, across) < 0) across = -across;      // +end points to the ruins
+            BuildBridge(parent, "RuinsBridge", ToWorld2(WorldLayoutData.River[ni]), across, true);
+        }
+    }
+
+    private int NearestRiver(Vector2 p)
+    {
+        int best = 0; float bd = float.MaxValue;
+        for (int i = 0; i < WorldLayoutData.River.Length; i++)
+        {
+            float d = Vector2.Distance(ToWorld2(WorldLayoutData.River[i]), p);
+            if (d < bd) { bd = d; best = i; }
+        }
+        return best;
+    }
+
+    // Bridge across the river. Each end sits on its own bank; the middle arches clear of the water.
+    // stone = the Frozen Crossing bridge to the ruins, with a ruined archway at the ruins end.
+    private void BuildBridge(Transform parent, string name, Vector2 bp, Vector2 across, bool stone)
+    {
+        float hScale = terrain.terrainData.size.y / WorldLayoutData.TerrainHeight;
+        float oy = terrain.transform.position.y;
+        const float Half = 13f;                     // deck is 26 m long
+        const int Segs = 8;
+
+        // Water height under the bridge (nearest river sample).
+        float waterY = WorldLayoutData.RiverWaterY[NearestRiver(bp)] * hScale;
+        float yA = HeightAt(bp - across * Half) - 0.05f, yB = HeightAt(bp + across * Half) - 0.05f;
+        float midLine = (yA + yB) * 0.5f;
+        float arch = Mathf.Max(0.4f, waterY + 0.9f - midLine);
+        System.Func<float, float> deckY = t => Mathf.Lerp(yA, yB, t) + arch * Mathf.Sin(t * Mathf.PI);
+
+        var bridge = new GameObject(name);
+        bridge.transform.SetParent(parent);
+        Material wood = stone ? SimpleMaterial("Stone_Bridge", new Color(0.6f, 0.58f, 0.54f)) : SimpleMaterial("Wood_Bridge", new Color(0.45f, 0.3f, 0.18f));
+        Material dark = stone ? SimpleMaterial("Stone_BridgeDark", new Color(0.42f, 0.41f, 0.39f)) : SimpleMaterial("Wood_BridgeDark", new Color(0.3f, 0.2f, 0.12f));
+        for (int i = 0; i < Segs; i++)
+        {
+            float t0 = i / (float)Segs, t1 = (i + 1) / (float)Segs;
+            Vector2 p0 = bp + across * Mathf.Lerp(-Half, Half, t0), p1 = bp + across * Mathf.Lerp(-Half, Half, t1);
+            Vector3 a = new Vector3(p0.x, oy + deckY(t0), p0.y), b = new Vector3(p1.x, oy + deckY(t1), p1.y);
+            var seg = new GameObject("Segment" + i).transform;
+            seg.SetParent(bridge.transform);
+            seg.position = (a + b) * 0.5f;
+            seg.rotation = Quaternion.LookRotation(b - a);
+            float len = Vector3.Distance(a, b) + 0.05f;
+            Box(seg, "Deck", Vector3.zero, new Vector3(3.4f, 0.25f, len), wood);
+            Box(seg, "RailL", new Vector3(-1.6f, 0.85f, 0), new Vector3(0.15f, 0.15f, len), dark);
+            Box(seg, "RailR", new Vector3(1.6f, 0.85f, 0), new Vector3(0.15f, 0.15f, len), dark);
+            Box(seg, "PostL", new Vector3(-1.6f, 0.4f, -len * 0.5f), new Vector3(0.18f, 0.95f, 0.18f), dark);
+            Box(seg, "PostR", new Vector3(1.6f, 0.4f, -len * 0.5f), new Vector3(0.18f, 0.95f, 0.18f), dark);
+            // Support legs down into the river bed for the middle sections.
+            if (i > 0 && i < Segs - 1)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Vector3 top = seg.position + seg.right * (s * 1.4f);
+                    float ground = oy + HeightAt(new Vector2(top.x, top.z));
+                    float h = top.y - ground + 0.5f;
+                    if (h < 0.3f) continue;
+                    var leg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    leg.name = "Leg"; leg.transform.SetParent(bridge.transform);
+                    leg.transform.position = new Vector3(top.x, ground + h * 0.5f - 0.5f, top.z);
+                    leg.transform.localScale = new Vector3(0.25f, h, 0.25f);
+                    leg.GetComponent<MeshRenderer>().sharedMaterial = dark;
+                }
+        }
+
+        if (stone)
+        {
+            // Ruined archway where the bridge meets the ruins bank.
+            Vector2 endP = bp + across * (Half - 1.2f);
+            float gy = oy + HeightAt(endP);
+            var gate = new GameObject("RuinsGateway").transform;
+            gate.SetParent(bridge.transform);
+            gate.position = new Vector3(endP.x, gy, endP.y);
+            gate.rotation = Quaternion.LookRotation(new Vector3(across.x, 0, across.y));
+            Box(gate, "PillarL", new Vector3(-2.4f, 2f, 0), new Vector3(0.9f, 4.6f, 0.9f), dark);
+            Box(gate, "PillarR", new Vector3(2.4f, 1.3f, 0), new Vector3(0.9f, 3.2f, 0.9f), dark);     // broken shorter
+            Box(gate, "Lintel", new Vector3(-0.9f, 4.45f, 0), new Vector3(3.4f, 0.6f, 1f), wood);
+            var fallen = Box(gate, "FallenBlock", new Vector3(3.6f, 0.3f, 1.4f), new Vector3(1.6f, 0.6f, 0.9f), wood);
+            fallen.transform.localRotation = Quaternion.Euler(0, 35f, 12f);
         }
     }
 
