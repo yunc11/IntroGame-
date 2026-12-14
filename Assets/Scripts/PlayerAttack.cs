@@ -53,7 +53,8 @@ public class PlayerAttack : MonoBehaviour
             Collider c = hits[i];
             if (c.transform.IsChildOf(transform)) continue;
 
-            Vector3 to = c.ClosestPoint(origin) - origin;
+            bool canClosest = c is BoxCollider || c is SphereCollider || c is CapsuleCollider || (c is MeshCollider mc && mc.convex);
+            Vector3 to = (canClosest ? c.ClosestPoint(origin) : c.bounds.center) - origin;
             to.y = 0f;
             if (to.sqrMagnitude > 0.01f && Vector3.Angle(transform.forward, to) > attackAngle * 0.5f) continue;
 
